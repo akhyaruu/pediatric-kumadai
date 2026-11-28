@@ -43,20 +43,24 @@ REAL_VALUED_ALL = [
     "CRP",
     "Appendix_Diameter",
 ]
-# Concept set: the first 5 concepts of the paper (was 2: Appendix_on_US, Free_Fluids). The paper uses the first 9 of:
+# Concept set: the 9 concepts of the paper (earlier 2 and 5). The paper uses the first 9 of:
 #   ['Appendix_on_US', 'Free_Fluids', 'Appendix_Wall_Layers', 'Target_Sign', 'Surrounding_Tissue_Reaction',
 #    'Pathological_Lymph_Nodes', 'Bowel_Wall_Thickening', 'Coprostasis', 'Meteorism', 'Enteritis',
 #    'Appendix_Diameter', 'Perforation', 'Appendicular_Abscess', 'Conglomerate_of_Bowel_Loops',
 #    'Gynecological_Findings']
 # Concepts must also be in TABULAR_FEATURES. The configs select the first num_concepts concepts of this list, so
-# configs/mvcbm_seq_lstm_diag.yaml (2 concepts) and configs/mvcbm_seq_lstm_diag_5c.yaml (5 concepts) both work with
-# the same dictionaries; keep the order of the first two concepts unchanged.
+# configs/mvcbm_seq_lstm_diag.yaml (2 concepts), mvcbm_seq_lstm_diag_5c.yaml (5) and mvcbm_seq_lstm_diag_9c.yaml (9)
+# all work with the same dictionaries; keep the order of the concepts unchanged.
 CONCEPTS = [
     "Appendix_on_US",
     "Free_Fluids",
     "Appendix_Wall_Layers",
     "Target_Sign",
     "Surrounding_Tissue_Reaction",
+    "Pathological_Lymph_Nodes",
+    "Bowel_Wall_Thickening",
+    "Coprostasis",
+    "Meteorism",
 ]
 ALL_STEPS = ["deepfill", "crop", "dict", "split", "impute"]
 REPO_DIR = os.path.dirname(os.path.abspath(__file__))

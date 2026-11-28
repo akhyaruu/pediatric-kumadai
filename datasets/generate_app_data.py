@@ -70,6 +70,10 @@ TABULAR_FEATURES = [
     "Appendix_Wall_Layers",
     "Target_Sign",
     "Surrounding_Tissue_Reaction",
+    "Pathological_Lymph_Nodes",
+    "Bowel_Wall_Thickening",
+    "Coprostasis",
+    "Meteorism",
 ]
 assert all(
     f in ALL_TABULAR_FEATURES for f in TABULAR_FEATURES
