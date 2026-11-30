@@ -49,7 +49,7 @@ REAL_VALUED_ALL = [
 #    'Appendix_Diameter', 'Perforation', 'Appendicular_Abscess', 'Conglomerate_of_Bowel_Loops',
 #    'Gynecological_Findings']
 # Concepts must also be in TABULAR_FEATURES. The configs select the first num_concepts concepts of this list, so
-# configs/mvcbm_seq_lstm_diag.yaml (2 concepts), mvcbm_seq_lstm_diag_5c.yaml (5) and mvcbm_seq_lstm_diag_9c.yaml (9)
+# configs/mvcbm_seq_lstm_diag_2c.yaml (2 concepts), mvcbm_seq_lstm_diag_5c.yaml (5) and mvcbm_seq_lstm_diag_9c.yaml (9)
 # all work with the same dictionaries; keep the order of the concepts unchanged.
 CONCEPTS = [
     "Appendix_on_US",

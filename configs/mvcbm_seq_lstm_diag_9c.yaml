@@ -1,5 +1,5 @@
 # Diagnosis, pediatric appendicitis: MVCBM, sequential training, LSTM fusion, all 9 concepts of the paper.
-# Same as mvcbm_seq_lstm_diag.yaml except num_concepts.
+# Same as mvcbm_seq_lstm_diag_2c.yaml except num_concepts, run_name and log_directory.
 # Copied from pediatric-mvcbm-ssmvcbm/configs/repro/mvcbm_seq_lstm_diag.yaml (based on configs/config_app_mvcbm.yaml).
 # Relative paths are relative to the project folder. On Kaggle, the notebook overrides the data paths and
 # log_directory (see kaggle_setup.py); these defaults are for a local run after prepare_data.py.
@@ -8,7 +8,7 @@
 #         Experiment
 # --------------------------
 experiment_name: 'mvcbm-app'
-run_name: 'mvcbm_seq_lstm_diag'
+run_name: 'mvcbm_seq_lstm_diag_9c'
 seed: 42
 validate: False
 k_folds: 5
@@ -18,7 +18,7 @@ amp: True
 # [kumadai] print-outs go to the log file and to the console/notebook
 log_to_console: True
 workers: 2
-log_directory: 'runs/mvcbm_seq_lstm_diag'
+log_directory: 'runs/mvcbm_seq_lstm_diag_9c'
 model_directory: 'pretrained_models'
 
 # --------------------------

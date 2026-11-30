@@ -11,11 +11,11 @@ and reduced to the MVCBM on the 'app' dataset. The training code is unchanged; c
     too few, which raised 'could not broadcast input array from shape (5,) into shape (4,)').
 
 Command line:
-    python train_mvcbm.py --config configs/mvcbm_seq_lstm_diag.yaml --seed 42
+    python train_mvcbm.py --config configs/mvcbm_seq_lstm_diag_9c.yaml --seed 42
 
 Notebook:
     from train_mvcbm import run
-    results = run("configs/mvcbm_seq_lstm_diag.yaml", seed=42, overrides={"log_directory": "/kaggle/working/runs"})
+    results = run("configs/mvcbm_seq_lstm_diag_9c.yaml", seed=42, overrides={"log_directory": "/kaggle/working/runs"})
 """
 
 import argparse
