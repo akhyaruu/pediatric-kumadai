@@ -7,7 +7,7 @@ import argparse
 from pathlib import Path
 from shutil import rmtree
 import cv2
-from img_io import imread, imwrite  # [repro] Unicode-safe image I/O
+from img_io import imread, imwrite  # Unicode-safe file names
 import re
 import glob
 import numpy as np
@@ -50,7 +50,7 @@ def filter_files(image_dir, allowed_names):
 
     filtered_file_list = []
     for file in image_file_list:
-        name = os.path.basename(file)  # [repro] works with Windows paths
+        name = os.path.basename(file)
         if len(name.split(".")) < 3:
             print(name)
             continue
@@ -136,12 +136,9 @@ def crop_image(
 
     cropped = np.copy(img[i_top:i_bottom, j_left:j_right])
 
-    # Either resize the cropped image to the output size by interpolation
-    # or pad the output image by black pixels
     if padding == "resize":
         output = cv2.resize(cropped, output_size)
     elif padding in ["constant", "reflect"]:
-        # output = np.zeros(output_size, dtype=np.ushort)
         cropped_h, cropped_w = cropped.shape
         if output_size[0] > cropped_h:
             top = (output_size[0] - cropped_h) // 2 + 1
@@ -207,7 +204,7 @@ def crop_image(
         plt.show()
 
     if save_dir != "":
-        name = os.path.basename(image_file)  # [repro] works with Windows paths
+        name = os.path.basename(image_file)
         save_dir = Path(save_dir, name)
         imwrite(str(save_dir), output)
 

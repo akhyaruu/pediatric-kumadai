@@ -6,7 +6,7 @@ import random
 import progressbar
 
 import cv2
-from img_io import imread, imwrite  # [repro] Unicode-safe image I/O
+from img_io import imread, imwrite  # Unicode-safe file names
 import numpy as np
 import torch
 from matplotlib import pyplot as plt
@@ -15,7 +15,7 @@ from torchvision.transforms.functional import InterpolationMode
 
 from datasets.generate_app_data import ALL_TABULAR_FEATURES, TABULAR_FEATURES
 
-# Dictionary mapping feature names to column indices (original layout with all 41 features)
+# Short feature names -> column index in ALL_TABULAR_FEATURES
 _FEATURE_DICT_ALL = {"Age": 0, "Male_sex": 1, "Height": 2, "Weight": 3, "BMI": 4, "Alvarado": 5, "PAS": 6, "Peritonitis": 7,
 				"Migration": 8, "RLQ_tender": 9, "Rebound": 10, "Cough": 11, "Psoas": 12, "Nausea": 13, "Anorexia": 14,
 				"Temp": 15, "Dysuria": 16, "Stool": 17, "WBC": 18, "Neutrophils": 19, "CRP": 20, "Ketones_ur": 21,
@@ -23,8 +23,7 @@ _FEATURE_DICT_ALL = {"Age": 0, "Male_sex": 1, "Height": 2, "Weight": 3, "BMI": 4
 				"Kokarde": 28, "Perfusion": 29, "Perforation": 30, "Tissue_r": 31, "Pathological_lymph": 32,
 				"Thickening": 33, "Ileus": 34, "Coprostasis": 35, "Meteorism": 36, "Enteritis": 37, "Abscess": 38,
 				"Conglomerate": 39, "Gynecol": 40}
-# [repro] Indices into the feature vector actually stored in the data dictionaries (TABULAR_FEATURES). Both the short
-# names above (e.g. "Alvarado") and the column names (e.g. "Alvarado_Score") can be used in config["ex_features"].
+# Index in the stored feature vector (TABULAR_FEATURES); config["ex_features"] accepts short and column names
 FEATURE_DICT = {}
 for _alias, _idx in _FEATURE_DICT_ALL.items():
 	if ALL_TABULAR_FEATURES[_idx] in TABULAR_FEATURES:
@@ -34,7 +33,6 @@ for _idx, _name in enumerate(TABULAR_FEATURES):
 
 imgs = {}
 
-# [repro] maximum number of views per patient supported by the fixed-size padding below
 MAX_VIEWS = 20
 
 
@@ -214,7 +212,6 @@ class AppendicitisDataset(torch.utils.data.Dataset):
 			self.concept_ids = config["concept_ids"]
 		except KeyError:
 			if config['dataset'] == 'app':
-				# [repro] first num_concepts (MVCBM/CBM) or num_s_concepts (SSMVCBM) entries; was fixed to 9
 				n = config['num_concepts'] if 'num_concepts' in config else config['num_s_concepts']
 				self.concept_ids = list(range(n))
 			else:
@@ -247,7 +244,6 @@ class AppendicitisDataset(torch.utils.data.Dataset):
 				self.transforms.append('gamma')
 
 		self.preload = config['preload']
-		# Preload images if necessary
 		if self.preload:
 			print('Pre-loading images...')
 			bar = progressbar.ProgressBar(maxval=len(self.labels))
@@ -258,7 +254,6 @@ class AppendicitisDataset(torch.utils.data.Dataset):
 				if img_code in imgs:
 					pass
 				else:
-					# Load patient's images
 					file_names_orig = list(self.labels.values())[i][0]
 					label = list(self.labels.values())[i][1]
 					concepts = np.array(list(self.labels.values())[i][3])[self.concept_ids]
@@ -269,7 +264,7 @@ class AppendicitisDataset(torch.utils.data.Dataset):
 					else:
 						tab_features = []
 
-					images = np.zeros((MAX_VIEWS, 400, 400), dtype=np.float32)  # [repro] zeros + float32
+					images = np.zeros((MAX_VIEWS, 400, 400), dtype=np.float32)
 					for idx, name in enumerate(file_names_orig):
 						img = imread(os.path.join(self.img_dir, name), cv2.IMREAD_GRAYSCALE)
 						assert img is not None
@@ -312,7 +307,7 @@ class AppendicitisDataset(torch.utils.data.Dataset):
 			tab_features = []
 
 		if self.preload:
-			images = np.zeros((MAX_VIEWS, 3, 400, 400), dtype=np.float32)  # [repro] zeros + float32 (was uninitialised float64)
+			images = np.zeros((MAX_VIEWS, 3, 400, 400), dtype=np.float32)
 			images_ = imgs[img_code]
 
 			for idx, name in enumerate(file_names_orig):
@@ -376,7 +371,7 @@ class AppendicitisDataset(torch.utils.data.Dataset):
 				images[idx] = norm_transform(img)
 
 		else:
-			images = np.zeros((MAX_VIEWS, 3, 400, 400), dtype=np.float32)  # [repro] zeros + float32 (was uninitialised float64)
+			images = np.zeros((MAX_VIEWS, 3, 400, 400), dtype=np.float32)
 			for idx, name in enumerate(file_names_orig):
 				img = imread(os.path.join(self.img_dir, name), cv2.IMREAD_GRAYSCALE)
 				assert img is not None

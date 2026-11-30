@@ -56,8 +56,8 @@ ALL_TABULAR_FEATURES = [
     "Gynecological_Findings",
 ]
 
-# [repro] Tabular features stored in the data dictionaries (subset of ALL_TABULAR_FEATURES, in this order).
-# Temporary selection; to go back to the original 41 features use: TABULAR_FEATURES = list(ALL_TABULAR_FEATURES)
+# Features stored in the data dictionaries; must include the concepts.
+# All 41 features: list(ALL_TABULAR_FEATURES)
 TABULAR_FEATURES = [
     "Age",
     "BMI",
@@ -219,13 +219,12 @@ def load_files(config):
     @param config: configuration
     @return: pandas data frame with tabular features and a list of excluded images
     """
-    # Read info file
     if config["info_file"][-3:] == "csv":
         patient_info = pd.read_csv(config["info_file"], header=[0])
     else:
         patient_info = pd.read_excel(config["info_file"], header=[0], engine="openpyxl")
 
-    # Read blacklist ([repro] optional: the authors' list is not part of the repository)
+    # Optional: the authors' blacklist is not part of their repository
     blacklist = []
     if config.get("blacklist") and os.path.exists(config["blacklist"]):
         with open(config["blacklist"], "r") as f:
@@ -246,15 +245,10 @@ def build_img_dict(config, blacklist=None):
     @param blacklist: list containing excluded images
     @return: image file dictionary
     """
-    """
-		Builds a dictionary of key-value pairs of the form
-		img_code: [img_code_img_1, img_code_img_2, ..., img_code_img_k] from the images in the given directory.
-		Blacklist can be used to exclude images.
-	"""
     img_codes = {}
     image_file_list = glob.glob(config["image_dir"] + "/*")
     for image_file in image_file_list:
-        name = os.path.basename(image_file)  # [repro] works with Windows paths
+        name = os.path.basename(image_file)
         if blacklist is not None:
             if name in blacklist:
                 continue
@@ -266,9 +260,8 @@ def build_img_dict(config, blacklist=None):
             img_codes[number] = [name]
         else:
             img_codes[number].append(name)
-    # [repro] deterministic view order: sort by the view index in the file name (e.g. 101.2 before 101.10).
-    # The original relied on glob() order, which is file-system dependent (arbitrary on Linux, lexicographic on
-    # Windows), although the LSTM aggregator is sensitive to the view order.
+    # Sort views by their index in the file name (101.2 before 101.10): glob() order
+    # depends on the file system and the LSTM aggregator is sensitive to view order.
     for number in img_codes:
         img_codes[number].sort(key=_view_sort_key)
     return img_codes
@@ -307,9 +300,7 @@ def generate_files(config):
 
         patient_labels = patient_info[
             patient_info["US_Number"].values == patient_code[0]
-        ][config["label"]].to_numpy(
-            dtype=str
-        )  # target labels
+        ][config["label"]].to_numpy(dtype=str)
 
         group_left = np.setdiff1d(np.arange(len(patient_labels)), [])
         if len(group_left) == 0:
@@ -330,7 +321,7 @@ def generate_files(config):
             print(f"--- Label {patient_label} is not recognized ---")
             continue
 
-        # [repro] encode all known columns, then keep only the selected features / concepts
+        # Encode all columns, then keep the selected features and concepts
         features_all = patient_info[
             patient_info["US_Number"].values == patient_code[0]
         ][ALL_TABULAR_FEATURES].iloc[[idx_keep]]
