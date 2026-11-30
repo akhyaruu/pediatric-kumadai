@@ -11,7 +11,7 @@ Kaggle mounts the dataset read-only under /kaggle/input; outputs are written to 
 import os
 import re
 
-# Needed for deterministic cuBLAS (LSTM); must be set before CUDA is used (same as in train_mvcbm.py).
+# Deterministic cuBLAS for the LSTM; must be set before CUDA is used.
 os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 import platform
 import sys
@@ -21,7 +21,6 @@ KAGGLE_WORKING = "/kaggle/working"
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 RESNET_FILE = "resnet18-5c106cde.pth"
-# torchvision download of the same file (used only when the weights are not in the repository)
 RESNET_URL = "https://download.pytorch.org/models/" + RESNET_FILE
 
 IMAGES_DIR = "preprocessed_400"
@@ -35,16 +34,15 @@ def on_kaggle():
 
 def find_data(input_root=KAGGLE_INPUT):
     """
-    Search input_root for the preprocessed data and return a dict with the paths of the images folder and of the
-    train/test data dictionaries. The exact location inside the Kaggle dataset does not matter (Kaggle adds its own
-    folder levels, and the uploaded folder may have a parent such as pediatric/data_app/).
+    Search input_root for the images folder and the train/test data dictionaries, wherever they are inside the
+    Kaggle dataset.
     """
     found = {"images": [], "dict_file": [], "dict_file_test": []}
-    similar = []  # files named app_data* in other places, reported when the dictionaries are not found
+    similar = []
     for dirpath, dirnames, filenames in os.walk(input_root, followlinks=True):
         if os.path.basename(dirpath) == IMAGES_DIR:
             found["images"].append(dirpath)
-            dirnames[:] = []  # do not walk the 1,700 images
+            dirnames[:] = []  # skip the images
             continue
         for name in filenames:
             path = os.path.join(dirpath, name)
