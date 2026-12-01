@@ -205,6 +205,10 @@ class AppendicitisDataset(torch.utils.data.Dataset):
 		if unknown:
 			raise ValueError(f"ex_features {unknown} are not in the data dictionary; available: {TABULAR_FEATURES}")
 		self.feat_idx = [FEATURE_DICT[key] for key in config["ex_features"]]
+		n_tab = len(next(iter(self.labels.values()))[2])
+		if self.fusion and n_tab != len(TABULAR_FEATURES):
+			raise ValueError(f"The data dictionary stores {n_tab} tabular features, but TABULAR_FEATURES lists "
+							 f"{len(TABULAR_FEATURES)}. Re-run prepare_data.py --steps dict split impute.")
 		self.hist_equal = config['hist_equal']
 		self.augmentation = augmentation
 		self.visualize = visualize

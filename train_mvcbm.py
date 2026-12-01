@@ -7,6 +7,7 @@ and reduced to the MVCBM on the 'app' dataset. The training code is unchanged; c
   - print-outs go to the log file AND to the console/notebook (config['log_to_console'], default True),
   - a function run() that can be called from a notebook, with optional config overrides,
   - train_mvcbm() returns the test metrics of the last epoch,
+  - clinical_branch: True in the config builds the teacher (teacher.py) instead of the MVCBM,
   - c_results has room for the Brier score returned by CMetrics.get_cMetrics() (the original code had one column
     too few, which raised 'could not broadcast input array from shape (5,) into shape (4,)').
 
@@ -42,6 +43,7 @@ from tqdm import tqdm
 from datasets.app_dataset import AppendicitisDataset
 from loss import calc_concept_sample_weights, calc_concept_weights, create_loss
 from networks import create_model
+from teacher import TeacherMVCBM
 from utils.logging import save_data_split
 from utils.metrics import PRC, ROC
 from utils.printing import print_epoch_val_scores
@@ -396,7 +398,7 @@ def train_mvcbm_kfold(config, gen):
         concepts_class_weights = calc_concept_weights(all_c)
 
         # Initialize the model and training objects
-        model = create_model(config)
+        model = _create_model(config)
         model.to(config["device"])
         loss_fn = create_loss(config)
 
@@ -563,7 +565,7 @@ def train_mvcbm(config, gen):
     concepts_class_weights = calc_concept_weights(all_c)
 
     # Initialize model and training objects
-    model = create_model(config)
+    model = _create_model(config)
     model.to(config["device"])
     loss_fn = create_loss(config)
 
@@ -725,6 +727,10 @@ def load_config(config_path, seed=None, overrides=None):
     return config
 
 
+def _create_model(config):
+    return TeacherMVCBM(config) if config.get("clinical_branch") else create_model(config)
+
+
 def check_config(config):
     """Fail early, with a clear message, if a file or folder in the config does not exist."""
     missing = [f"{key}: {config[key]}" for key in ["images", "test_images", "dict_file", "dict_file_test"]
@@ -734,6 +740,14 @@ def check_config(config):
         missing.append(f"ResNet-18 weights: {weights}")
     if missing:
         raise FileNotFoundError("Not found:\n  " + "\n  ".join(missing))
+    if config.get("clinical_branch"):
+        from datasets.generate_app_data import CLINICAL_FEATURES
+
+        not_clinical = [f for f in config["ex_features"] if f not in CLINICAL_FEATURES]
+        if not config["ex_features"] or not_clinical:
+            raise ValueError(f"The teacher needs clinical/lab columns in ex_features; not allowed: {not_clinical}")
+        if config.get("fusion"):
+            raise ValueError("fusion would also feed the clinical features to the diagnosis head")
     if str(config["device"]).startswith("cuda") and not torch.cuda.is_available():
         raise RuntimeError("config['device'] is 'cuda' but no GPU is available (Kaggle: Settings > Accelerator > GPU)")
 

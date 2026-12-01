@@ -56,15 +56,13 @@ ALL_TABULAR_FEATURES = [
     "Gynecological_Findings",
 ]
 
+# Clinical/lab columns (inputs of the teacher) and ultrasound findings (concept candidates)
+CLINICAL_FEATURES = ALL_TABULAR_FEATURES[: ALL_TABULAR_FEATURES.index("Appendix_on_US")]
+US_FINDINGS = ALL_TABULAR_FEATURES[ALL_TABULAR_FEATURES.index("Appendix_on_US") :]
+
 # Features stored in the data dictionaries; must include the concepts.
 # All 41 features: list(ALL_TABULAR_FEATURES)
-TABULAR_FEATURES = [
-    "Age",
-    "BMI",
-    "Height",
-    "Weight",
-    "Alvarado_Score",
-    "Paedriatic_Appendicitis_Score",
+TABULAR_FEATURES = CLINICAL_FEATURES + [
     "Appendix_on_US",
     "Free_Fluids",
     "Appendix_Wall_Layers",

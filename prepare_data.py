@@ -163,7 +163,7 @@ def _decompose(data, features):
 
 def step_impute(args, d):
     from sklearn.impute import KNNImputer
-    from datasets.generate_app_data import TABULAR_FEATURES
+    from datasets.generate_app_data import TABULAR_FEATURES, US_FINDINGS
 
     missing = [c for c in CONCEPTS if c not in TABULAR_FEATURES]
     assert (
@@ -180,10 +180,15 @@ def step_impute(args, d):
     keys, names, X, y = _decompose(train, TABULAR_FEATURES)
     keys_t, names_t, X_t, y_t = _decompose(test, TABULAR_FEATURES)
 
-    # Same procedure as impute_final() in the notebook: fit on train only
-    imputer = KNNImputer(n_neighbors=1)
-    X = pd.DataFrame(imputer.fit_transform(X), columns=TABULAR_FEATURES)
-    X_t = pd.DataFrame(imputer.transform(X_t), columns=TABULAR_FEATURES)
+    # KNN imputation fitted on train only (as in the notebook), but separately for clinical and ultrasound
+    # columns: clinical values must not be filled in from neighbours chosen by the concept labels, because
+    # the teacher receives them as input
+    clinical = [c for c in TABULAR_FEATURES if c not in US_FINDINGS]
+    ultrasound = [c for c in TABULAR_FEATURES if c in US_FINDINGS]
+    for group in (clinical, ultrasound):
+        imputer = KNNImputer(n_neighbors=1)
+        X[group] = imputer.fit_transform(X[group])
+        X_t[group] = imputer.transform(X_t[group])
     X_norm, X_t_norm = copy.deepcopy(X), copy.deepcopy(X_t)
     for var in real_valued:
         mean, std = np.mean(X[var].values), np.std(X[var].values)

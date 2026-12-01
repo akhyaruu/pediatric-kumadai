@@ -16,11 +16,12 @@ View 1..n ─► ResNet-18 (shared weights) ─► LSTM fusion ─► Concepts (
 | Remove markers from the images (DeepFill), crop + pad to 400×400 | `prepare_data.py`: `step_deepfill`, `step_crop` → `DeepFill/`, `datasets/preprocessing.py` |
 | Build the data dictionary per patient | `prepare_data.py`: `step_dict` → `datasets/generate_app_data.py`: `generate_files` |
 | 90/10 train/test split per patient (stratified, seed 42) | `prepare_data.py`: `step_split` (use `--test-codes` to fix the split) |
-| Impute tabular features (KNN, k=1, fitted on train) | `prepare_data.py`: `step_impute` |
+| Impute tabular features (KNN, k=1, fitted on train; clinical and ultrasound columns separately) | `prepare_data.py`: `step_impute` |
 
 - Concept list: `prepare_data.py` → `CONCEPTS` (order = c0, c1, …). The concepts must also be in
   `generate_app_data.py` → `TABULAR_FEATURES`.
 - One dictionary entry: `{US_Number: [image files, diagnosis label, tabular features, concept values]}`.
+  Tabular features = the 24 clinical/lab columns (`CLINICAL_FEATURES`) + the concepts; the MVCBM does not use them.
 - Missing ultrasound findings (NaN) are set to 0 = "absent": `generate_app_data.py` → `update_feature_values`.
 - Views are sorted by their view number (101.2 before 101.10): `generate_app_data.py` → `build_img_dict`.
 
