@@ -1,5 +1,6 @@
 """
-Utility functions for model evaluation metrics
+Evaluation metrics. [kumadai] Only AUROC/AUPR of the diagnosis and AUROC of each concept (averaged over the concepts
+in train_mvcbm.py) are computed; the other metrics of the original code were removed.
 """
 import inspect
 import os
@@ -9,10 +10,7 @@ from shutil import rmtree
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
-from sklearn.metrics import (PrecisionRecallDisplay, RocCurveDisplay,
-                             accuracy_score, auc, confusion_matrix, f1_score,
-                             precision_recall_curve, precision_score,
-                             recall_score, roc_auc_score, balanced_accuracy_score, det_curve)
+from sklearn.metrics import PrecisionRecallDisplay, RocCurveDisplay, auc, precision_recall_curve, roc_auc_score
 
 matplotlib.use("Agg")
 
@@ -227,185 +225,22 @@ class PRC:
         f.close()
 
 
-class TMetrics:
-    """
-    Metrics of interest for evaluating target variable predictions
-    """
-
-    def __init__(self, ppv, npv, sensitivity, specificity, accuracy, balanced_accuracy, f1_1, f1_0, f1_macro, auroc, aupr,
-                 fpr_at_k=None, brier_score=None):
-        self.ppv = ppv
-        self.npv = npv
-        self.sensitivity = sensitivity
-        self.specificity = specificity
-        self.accuracy = accuracy
-        self.balanced_accuracy = balanced_accuracy
-        self.f1_1 = f1_1
-        self.f1_0 = f1_0
-        self.f1_macro = f1_macro
-        self.auroc = auroc
-        self.aupr = aupr
-        if fpr_at_k is not None:
-            self.fpr_at_k = fpr_at_k
-        if brier_score is not None:
-            self.brier_score = brier_score
-
-    def get_tMetrics(self):
-        tmp = [self.ppv, self.npv, self.sensitivity, self.specificity, self.accuracy, self.balanced_accuracy, self.f1_1,
-               self.f1_0, self.f1_macro, self.auroc, self.aupr]
-        if hasattr(self, 'fpr_at_k'):
-            tmp.append(self.fpr_at_k)
-        if hasattr(self, 'brier_score'):
-            tmp.append(self.brier_score)
-        metrics_array = np.array(tmp)
-        return metrics_array
-
-
 def calc_tMetrics(y_true, y_score):
     """
-    Computes metrics for evaluating target variable predictions
-    """
-    y_true = y_true.cpu().numpy()
-    n_classes = len(np.unique(y_true))
-    y_score = y_score.detach().cpu().numpy()
-    if n_classes == 2:
-        y_pred = np.where(y_score > 0.5, 1, 0)
-    else:
-        y_pred = np.argmax(y_score, 1)
-
-    accuracy = accuracy_score(y_true, y_pred)
-
-    if n_classes == 2:
-        ppv = precision_score(y_true, y_pred, average=None, zero_division=0)[1]
-        npv = precision_score(y_true, y_pred, average=None, zero_division=0)[0]
-
-        sensitivity = recall_score(y_true, y_pred, average=None, zero_division=0)[1]
-        specificity = recall_score(y_true, y_pred, average=None, zero_division=0)[0]
-
-        f1_1 = f1_score(y_true, y_pred, average=None, zero_division=0)[1]
-        f1_0 = f1_score(y_true, y_pred, average=None, zero_division=0)[0]
-        f1_macro = (f1_1 + f1_0) / 2
-
-        balanced_accuracy = (sensitivity + specificity) / 2
-
-        auroc = roc_auc_score(y_true, y_score)
-
-        precision, recall, thresholds = precision_recall_curve(y_true, y_score)
-        aupr = auc(recall, precision)
-
-        fpr, fnr, _ = det_curve(y_true, y_score)
-        tpr = 1 - fnr
-        fpr_at_k = {}
-        ks = [0.75, 0.80, 0.90, 0.95, 0.99]
-        for k in ks:
-            ind = np.argmin(np.abs(tpr - k))
-            fpr_at_k['FPR at ' + str(k)] = np.round(fpr[ind], 3)
-
-        brier_score = calc_brier_score(y_true=y_true, y_prob=y_score)
-
-    else:
-        ppv = precision_score(y_true, y_pred, average='macro', zero_division=0)
-        npv = precision_score(y_true, y_pred, average='macro', zero_division=0)
-
-        sensitivity = recall_score(y_true, y_pred, average='macro', zero_division=0)
-        specificity = recall_score(y_true, y_pred, average='macro', zero_division=0)
-
-        f1_macro = f1_score(y_true, y_pred, average='macro', zero_division=0)
-        f1_1 = -1.0
-        f1_0 = -1.0
-
-        balanced_accuracy = balanced_accuracy_score(y_true, y_pred)
-
-        auroc = roc_auc_score(y_true, y_score, average='macro', multi_class='ovr')
-
-        # TODO: implement multiclass versions of the metrics below
-        aupr = -1.0
-
-        fpr_at_k = None
-
-        brier_score = None
-
-    return TMetrics(ppv, npv, sensitivity, specificity, accuracy, balanced_accuracy, f1_1, f1_0, f1_macro, auroc, aupr,
-                    fpr_at_k, brier_score)
-
-
-class CMetrics:
-    """
-    Metrics of interest for evaluating concept predictions
-    """
-
-    def __init__(self, accuracy, f1_macro, auroc, aupr, concept_name, brier_score=None):
-        self.accuracy = accuracy
-        self.f1_macro = f1_macro
-        self.auroc = auroc
-        self.aupr = aupr
-        self.concept_name = concept_name
-        if brier_score is not None:
-            self.brier_score = brier_score
-
-    def get_cMetrics(self):
-        tmp = [self.accuracy, self.f1_macro, self.auroc, self.aupr]
-        if hasattr(self, 'brier_score'):
-            tmp.append(self.brier_score)
-        cmetrics_array = np.array(tmp)
-        return cmetrics_array
-
-
-def calc_cMetrics(y_true, y_score, concept_name):
-    """
-    Calculates metrics for a single binary concept
+    AUROC and AUPR of the (binary) diagnosis
     """
     y_true = y_true.cpu().numpy()
     y_score = y_score.detach().cpu().numpy()
-    y_pred = np.where(y_score > 0.5, 1, 0)
-
-    accuracy = accuracy_score(y_true, y_pred)
-    f1_macro = f1_score(y_true, y_pred, average="macro", zero_division=0)
-    try:
-        auroc = roc_auc_score(y_true, y_score)
-    except ValueError:
-        auroc = 0
-    precision, recall, thresholds = precision_recall_curve(y_true, y_score)
-    aupr = auc(recall, precision)
-    brier_score = calc_brier_score(y_true=y_true, y_prob=y_score)
-    return CMetrics(accuracy, f1_macro, auroc, aupr, concept_name, brier_score)
+    precision, recall, _ = precision_recall_curve(y_true, y_score)
+    return {"auroc": roc_auc_score(y_true, y_score), "aupr": auc(recall, precision)}
 
 
-def calc_confusion(y_true, y_score, image_file_names):
+def calc_concept_auroc(y_true, y_score):
     """
-    Constructs the confusion matrix
+    AUROC of a single binary concept; NaN when the set contains only one class (AUROC is undefined then)
     """
     y_true = y_true.cpu().numpy()
     y_score = y_score.detach().cpu().numpy()
-    n_classes = len(np.unique(y_true))
-
-    if n_classes == 2:
-        y_pred = np.where(y_score > 0.5, 1, 0)
-    else:
-        y_pred = np.argmax(y_score, 1)
-
-    conf_matrix = confusion_matrix(y_true, y_pred)
-
-    if n_classes == 2:
-        file_names = np.array(image_file_names, dtype=object)
-        FP = np.intersect1d(np.argwhere(y_pred == 1).flatten(), np.argwhere(y_true == 0).flatten())
-        FN = np.intersect1d(np.argwhere(y_pred == 0).flatten(), np.argwhere(y_true == 1).flatten())
-        tn, fp, fn, tp = conf_matrix.ravel()
-        assert len(FP) == fp
-        assert len(FN) == fn
-        FP_names = file_names[FP]
-        FN_names = file_names[FN]
-    else:
-        FP_names = np.array([])
-        FN_names = np.array([])
-
-    return conf_matrix, FP_names, FN_names
-
-
-def calc_brier_score(y_true, y_prob, rescale=False):
-    if rescale:
-        y_prob_ = (y_prob - np.min(y_prob)) / (np.max(y_prob) - np.min(y_prob))
-    else:
-        y_prob_ = y_prob
-    # NOTE: assumes a binary classification task
-    return np.mean((y_prob_ - y_true)**2)
+    if len(np.unique(y_true)) != 2:
+        return np.nan
+    return roc_auc_score(y_true, y_score)

@@ -104,12 +104,13 @@ def print_environment():
         print("GPU: not available (Kaggle: Settings > Accelerator > GPU)")
 
 
-def summarize(results_per_seed, metrics=("t_auroc", "t_aupr", "t_balanced_accuracy", "t_f1_macro"),
-              concept_metric="auroc"):
+def summarize(results_per_seed, metrics=("t_auroc", "t_aupr"), concept_metric="auroc", per_concept=False):
     """
     Table of the test metrics per seed, plus their mean and standard deviation over seeds. The concept metric
-    (default AUROC) is added for every concept found in the results (c0, c1, ...).
+    (default AUROC) is averaged over all concepts (c0, c1, ...) into c_mean_<metric>; NaN concepts (only one class
+    in the test set) are left out of that mean. per_concept=True also adds the column of every concept.
     """
+    import numpy as np
     import pandas as pd
 
     rows = {}
@@ -118,7 +119,12 @@ def summarize(results_per_seed, metrics=("t_auroc", "t_aupr", "t_balanced_accura
             continue
         concepts = sorted({k.split("_")[0] for k in res if re.fullmatch(r"c\d+_" + concept_metric, k)},
                           key=lambda c: int(c[1:]))
-        rows[seed] = {m: res.get(m) for m in list(metrics) + [f"{c}_{concept_metric}" for c in concepts]}
+        values = [res[f"{c}_{concept_metric}"] for c in concepts]
+        row = {m: res.get(m) for m in metrics}
+        row[f"c_mean_{concept_metric}"] = float(np.nanmean(values)) if values else np.nan
+        if per_concept:
+            row.update({f"{c}_{concept_metric}": v for c, v in zip(concepts, values)})
+        rows[seed] = row
     table = pd.DataFrame.from_dict(rows, orient="index")
     table.index.name = "seed"
     if len(table) > 1:

@@ -73,9 +73,11 @@ The mask of real vs. padded views is built in the training/validation loop:
 
 - `validate.py` → `validate_epoch_mvcbm`: losses + metrics on the test set (in the final training only at the last
   epoch, unless `validate_every_epoch: True`).
-- Metrics: `utils/metrics.py` (`calc_tMetrics`, `calc_cMetrics`, `calc_confusion`; threshold 0.5 for accuracy/F1).
+- Metrics: `utils/metrics.py` (`calc_tMetrics`: AUROC and AUPR of the diagnosis; `calc_concept_auroc`: AUROC per concept,
+  NaN if the set has only one class). No other metrics are computed.
 - Outputs in `log_directory`: log file, `checkpoints/final_model_<run_name>_<experiment_name>.pth`.
-- `train_mvcbm` returns the test metrics of the last epoch (`t_*`, `c<i>_*`) → used by the notebook.
+- `train_mvcbm` returns the test values of the last epoch (`t_loss`, `c_loss`, `total_loss`, `t_auroc`, `t_aupr`,
+  `c<i>_loss`, `c<i>_auroc`, `c_mean_auroc`) → used by the notebook.
 
 ## 6. Running
 

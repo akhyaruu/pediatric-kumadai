@@ -8,8 +8,8 @@ and reduced to the MVCBM on the 'app' dataset. The training code is unchanged; c
   - a function run() that can be called from a notebook, with optional config overrides,
   - train_mvcbm() returns the test metrics of the last epoch,
   - clinical_branch: True in the config builds the teacher (teacher.py) instead of the MVCBM,
-  - c_results has room for the Brier score returned by CMetrics.get_cMetrics() (the original code had one column
-    too few, which raised 'could not broadcast input array from shape (5,) into shape (4,)').
+  - only three metrics are computed: AUROC and AUPR of the diagnosis and the mean AUROC of the concepts
+    (plus the AUROC of every concept it is averaged from).
 
 Command line:
     python train_mvcbm.py --config configs/mvcbm_seq_lstm_diag_9c.yaml --seed 42
@@ -40,6 +40,7 @@ from torch import nn
 from torch.utils.data import DataLoader, SubsetRandomSampler
 from tqdm import tqdm
 
+from aux_clinical import AuxClinicalMVCBM, clinical_stats
 from datasets.app_dataset import AppendicitisDataset
 from loss import calc_concept_sample_weights, calc_concept_weights, create_loss
 from networks import create_model
@@ -90,8 +91,17 @@ def _open_log(config, console):
 # ---------------------------------------------------------------------------------------------------------------------
 _SCALER = None
 
-# [kumadai] columns of c_results: concept loss + the values of CMetrics.get_cMetrics()
-C_METRIC_NAMES = ["loss", "accuracy", "f1_macro", "auroc", "aupr", "brier"]
+# [kumadai] columns of c_results (per concept) and t_results
+C_METRIC_NAMES = ["loss", "auroc"]
+T_METRIC_NAMES = ["t_loss", "c_loss", "total_loss", "t_auroc", "t_aupr"]
+
+
+def _store(t_row, c_rows, target_loss, concepts_loss, summed_concepts_loss, total_loss, t_metrics, c_aurocs):
+    """[kumadai] Write the losses and metrics of one validation round into a row of t_results / c_results."""
+    if t_row is not None:
+        t_row[:] = [target_loss, summed_concepts_loss, total_loss, t_metrics["auroc"], t_metrics["aupr"]]
+    if c_rows is not None:
+        c_rows[:] = np.column_stack([concepts_loss, c_aurocs])
 
 
 def create_optimizer(config, model, mode):
@@ -303,7 +313,10 @@ def _train_one_epoch_mvcbm(mode, epoch, config, model, optimizer, loss_fn, train
             if mode == "j":
                 _backward_step(total_loss, optimizer)
             elif mode == "c":
-                _backward_step(summed_concepts_loss, optimizer)
+                c_objective = summed_concepts_loss
+                if config.get("aux_clinical"):
+                    c_objective = c_objective + config.get("aux_weight", 1.0) * model.aux_loss(additional_features)
+                _backward_step(c_objective, optimizer)
             else:
                 _backward_step(target_loss, optimizer)
 
@@ -359,7 +372,7 @@ def train_mvcbm_kfold(config, gen):
         t_epochs = config["t_epochs"]
 
     c_results = np.full((config["k_folds"], c_epochs, config["num_concepts"], len(C_METRIC_NAMES)), np.nan) if c_epochs is not None else None  # [kumadai]
-    t_results = np.empty((config["k_folds"], t_epochs, (11 + 3)))  # 11 metrics + 3 loss functions
+    t_results = np.full((config["k_folds"], t_epochs, len(T_METRIC_NAMES)), np.nan)  # [kumadai]
     roc = ROC(config["k_folds"], range(1, t_epochs + 1))
     pr = PRC(config["k_folds"], range(1, t_epochs + 1))
 
@@ -418,17 +431,9 @@ def train_mvcbm_kfold(config, gen):
 
                 _train_one_epoch_mvcbm(mode, epoch, config, model, c_optimizer, loss_fn, train_loader,
                                        target_class_weights, concepts_class_weights)
-                target_loss, concepts_loss, summed_concepts_loss, total_loss, tMetrics, all_cMetrics, _, _, _ = \
-                    validate_epoch_mvcbm(epoch, config, model, val_loader, loss_fn)
-
-                for concept_idx in range(len(concepts_loss)):
-                    c_results[fold, epoch, concept_idx, 0] = concepts_loss[concept_idx]
-                    c_metrics = all_cMetrics[concept_idx].get_cMetrics()  # [kumadai] 4 or 5 values (with Brier score)
-                    c_results[fold, epoch, concept_idx, 1:1 + len(c_metrics)] = c_metrics
-
-                print_epoch_val_scores(
-                    config, mode, target_loss, concepts_loss, summed_concepts_loss, total_loss, tMetrics,
-                    all_cMetrics, print_all_c=(config['dataset'] == 'app'))
+                scores = validate_epoch_mvcbm(epoch, config, model, val_loader, loss_fn)
+                _store(None, c_results[fold, epoch], *scores)
+                print_epoch_val_scores(config, mode, *scores, print_all_c=(config['dataset'] == 'app'))
 
             # Prepare parameters for the target model training
             for name, child in model.named_children():
@@ -455,29 +460,13 @@ def train_mvcbm_kfold(config, gen):
                 _train_one_epoch_mvcbm(mode, epoch, config, model, optimizer, loss_fn,
                                        train_loader, target_class_weights, concepts_class_weights)
 
-            target_loss, concepts_loss, summed_concepts_loss, total_loss, tMetrics, all_cMetrics, conf_matrix, \
-            FP_names, FN_names = validate_epoch_mvcbm(epoch, config, model, val_loader, loss_fn, fold, roc, pr)
-
-            t_results[fold, epoch, 0] = target_loss
-            t_results[fold, epoch, 1] = summed_concepts_loss
-            t_results[fold, epoch, 2] = total_loss
-            t_results[fold, epoch, 3:] = tMetrics.get_tMetrics()
-
-            if config["model"] in ["MVCBM", "CBM", "Dummy"] and \
-                    config["training_mode"] == "joint":
-                for concept_idx in range(len(concepts_loss)):
-                    c_results[fold, epoch, concept_idx, 0] = concepts_loss[concept_idx]
-                    c_metrics = all_cMetrics[concept_idx].get_cMetrics()  # [kumadai] 4 or 5 values (with Brier score)
-                    c_results[fold, epoch, concept_idx, 1:1 + len(c_metrics)] = c_metrics
-
-            print_epoch_val_scores(
-                config, mode, target_loss, concepts_loss, summed_concepts_loss, total_loss, tMetrics,
-                all_cMetrics, print_all_c=(config['dataset'] == 'app'))
+            scores = validate_epoch_mvcbm(epoch, config, model, val_loader, loss_fn, fold, roc, pr)
+            joint = config["model"] in ["MVCBM", "CBM", "Dummy"] and config["training_mode"] == "joint"
+            _store(t_results[fold, epoch], c_results[fold, epoch] if joint else None, *scores)
+            print_epoch_val_scores(config, mode, *scores, print_all_c=(config['dataset'] == 'app'))
 
         torch.save(model.state_dict(), join(checkpoint_dir, f"fold{fold}_model.pth"))
         print("\nTraining finished, model saved!", flush=True)
-        print("Confusion matrix:")
-        print(conf_matrix)
 
     print()
     print()
@@ -552,7 +541,7 @@ def train_mvcbm(config, gen):
         t_epochs = config["t_epochs"]
 
     c_results = np.full((c_epochs, config["num_concepts"], len(C_METRIC_NAMES)), np.nan) if c_epochs is not None else None  # [kumadai]
-    t_results = np.empty((t_epochs, (17 + 3)))  # 17 metrics + 3 losses
+    t_results = np.full((t_epochs, len(T_METRIC_NAMES)), np.nan)  # [kumadai]
 
     # Instantiate dataloaders
     train_loader, _ = _create_data_loaders(config, gen, trainset, train_ids=np.arange(len(train_labels)))
@@ -567,6 +556,8 @@ def train_mvcbm(config, gen):
     # Initialize model and training objects
     model = _create_model(config)
     model.to(config["device"])
+    if config.get("aux_clinical"):
+        model.set_aux_stats(*clinical_stats(trainset))
     loss_fn = create_loss(config)
 
     print("STARTING FINAL MODEL TRAINING!")
@@ -592,17 +583,9 @@ def train_mvcbm(config, gen):
 
             # Validate the model (either every epoc or at the very end)
             if config['validate_every_epoch'] or epoch == c_epochs - 1:
-                target_loss, concepts_loss, summed_concepts_loss, total_loss, tMetrics, all_cMetrics, _, _, _ = \
-                    validate_epoch_mvcbm(epoch, config, model, test_loader, loss_fn)
-
-                for concept_idx in range(len(concepts_loss)):
-                    c_results[epoch, concept_idx, 0] = concepts_loss[concept_idx]
-                    c_metrics = all_cMetrics[concept_idx].get_cMetrics()  # [kumadai] 4 or 5 values (with Brier score)
-                    c_results[epoch, concept_idx, 1:1 + len(c_metrics)] = c_metrics
-
-                print_epoch_val_scores(config, mode, target_loss, concepts_loss,
-                                       summed_concepts_loss, total_loss, tMetrics, all_cMetrics,
-                                       print_all_c=(config['dataset'] == 'app'))
+                scores = validate_epoch_mvcbm(epoch, config, model, test_loader, loss_fn)
+                _store(None, c_results[epoch], *scores)
+                print_epoch_val_scores(config, mode, *scores, print_all_c=(config['dataset'] == 'app'))
 
         # Prepare parameters for target training
         for name, child in model.named_children():
@@ -629,74 +612,30 @@ def train_mvcbm(config, gen):
 
         # Validate the model (either every epoch or at the very end)
         if config['validate_every_epoch'] or epoch == t_epochs - 1:
-            target_loss, concepts_loss, summed_concepts_loss, total_loss, tMetrics, all_cMetrics, conf_matrix, \
-            FP_names, FN_names = validate_epoch_mvcbm(epoch, config, model, test_loader, loss_fn)
-
-            t_results[epoch, 0] = target_loss
-            t_results[epoch, 1] = summed_concepts_loss
-            t_results[epoch, 2] = total_loss
-            tmp_metrics = tMetrics.get_tMetrics()
-
-            t_results[epoch, 3:14] = tmp_metrics[:11]
-            t_results[epoch, 14:19] = np.array([tmp_metrics[11]['FPR at 0.75'], tmp_metrics[11]['FPR at 0.8'],
-                                                tmp_metrics[11]['FPR at 0.9'], tmp_metrics[11]['FPR at 0.95'],
-                                                tmp_metrics[11]['FPR at 0.99']])
-            t_results[epoch, 19:] = tmp_metrics[12:]
-
-            if config["model"] in ["MVCBM", "CBM", "Dummy"] and \
-                    config["training_mode"] == "joint":
-                for concept_idx in range(len(concepts_loss)):
-                    c_results[epoch, concept_idx, 0] = concepts_loss[concept_idx]
-                    c_metrics = all_cMetrics[concept_idx].get_cMetrics()  # [kumadai] 4 or 5 values (with Brier score)
-                    c_results[epoch, concept_idx, 1:1 + len(c_metrics)] = c_metrics
-
-            print_epoch_val_scores(
-                config, mode, target_loss, concepts_loss, summed_concepts_loss, total_loss, tMetrics, all_cMetrics,
-                print_all_c=(config['dataset'] == 'app'))
+            scores = validate_epoch_mvcbm(epoch, config, model, test_loader, loss_fn)
+            joint = config["model"] in ["MVCBM", "CBM", "Dummy"] and config["training_mode"] == "joint"
+            _store(t_results[epoch], c_results[epoch] if joint else None, *scores)
+            print_epoch_val_scores(config, mode, *scores, print_all_c=(config['dataset'] == 'app'))
 
     torch.save(model.state_dict(), join(checkpoint_dir, "final_model_" + config['run_name'] + '_' +
                                         config['experiment_name'] + ".pth"))
     print("\nTraining finished, model saved!", flush=True)
 
-    print("\nEVALUATION ON THE TEST SET:\n")
-    t_metric_names = ["t_loss", "c_loss", "total_loss", "t_ppv", "t_npv", "t_sensitivity",
-                      "t_specificity", "t_accuracy", "t_balanced_accuracy", "t_f1_1", "t_f1_0", "t_f1_macro",
-                      "t_auroc", "t_aupr"]
-
+    print("\nEVALUATION ON THE TEST SET (last epoch):\n")
+    results = {name: float(t_results[-1, idx]) for idx, name in enumerate(T_METRIC_NAMES)}
     if c_results is not None:
-        print(f"Summed concepts loss on last epoch: {c_results[-1, -1, 0]}")
-
-        if config['dataset'] != 'mawa':
-            for concept_idx in range(config["num_concepts"]):
-                c_metric_names = [f"sc{concept_idx}_{name}" for name in C_METRIC_NAMES]
-                print(f"(Concept {concept_idx}) Test results on last epoch: ")
-                for metric_idx, metric_name in enumerate(c_metric_names):
-                    print(f"    {metric_name}: {c_results[-1, concept_idx, metric_idx]}")
-
-        print(f"Averaged concepts test metrics on last epoch:")
-        c_metric_names = C_METRIC_NAMES
-        for metric_idx, metric_name in enumerate(c_metric_names):
-            print(f"    {metric_name}: {sum([c_results[-1, i, metric_idx] for i in range(config['num_concepts'])]) / config['num_concepts']}")
-
-    print(f"(Target) Test results on last epoch: ")
-    for metric_idx, metric_name in enumerate(t_metric_names):
-        print(f"    {metric_name}: {t_results[-1, metric_idx]}")
-    print("Confusion matrix:")
-    print(conf_matrix)
-    print("List of false positive images: ", FP_names)
-    print("List of false negative images: ", FN_names)
+        for concept_idx in range(config["num_concepts"]):
+            for metric_idx, metric_name in enumerate(C_METRIC_NAMES):
+                results[f"c{concept_idx}_{metric_name}"] = float(c_results[-1, concept_idx, metric_idx])
+        results["c_mean_auroc"] = float(np.nanmean(c_results[-1, :, C_METRIC_NAMES.index("auroc")]))
+    for name, value in results.items():
+        print(f"    {name}: {value}")
 
     # Stop logging print-outs
     sys.stdout = old_stdout
     log_file.close()
 
     # [kumadai] return the test metrics of the last epoch so that the notebook can collect them
-    results = {name: float(t_results[-1, idx]) for idx, name in enumerate(t_metric_names)}
-    if c_results is not None:
-        for concept_idx in range(config["num_concepts"]):
-            for metric_idx, metric_name in enumerate(C_METRIC_NAMES):
-                results[f"c{concept_idx}_{metric_name}"] = float(c_results[-1, concept_idx, metric_idx])
-    results["confusion_matrix"] = np.asarray(conf_matrix).tolist()
     return results
 
 
@@ -728,7 +667,11 @@ def load_config(config_path, seed=None, overrides=None):
 
 
 def _create_model(config):
-    return TeacherMVCBM(config) if config.get("clinical_branch") else create_model(config)
+    if config.get("clinical_branch"):
+        return TeacherMVCBM(config)
+    if config.get("aux_clinical"):
+        return AuxClinicalMVCBM(config)
+    return create_model(config)
 
 
 def check_config(config):
@@ -740,12 +683,16 @@ def check_config(config):
         missing.append(f"ResNet-18 weights: {weights}")
     if missing:
         raise FileNotFoundError("Not found:\n  " + "\n  ".join(missing))
-    if config.get("clinical_branch"):
+    if config.get("clinical_branch") and config.get("aux_clinical"):
+        raise ValueError("clinical_branch and aux_clinical cannot be combined")
+    if config.get("aux_clinical") and config["validate"]:
+        raise ValueError("aux_clinical is only supported for a final training run (validate: False)")
+    if config.get("clinical_branch") or config.get("aux_clinical"):
         from datasets.generate_app_data import CLINICAL_FEATURES
 
         not_clinical = [f for f in config["ex_features"] if f not in CLINICAL_FEATURES]
         if not config["ex_features"] or not_clinical:
-            raise ValueError(f"The teacher needs clinical/lab columns in ex_features; not allowed: {not_clinical}")
+            raise ValueError(f"ex_features must be clinical/lab columns; not allowed: {not_clinical}")
         if config.get("fusion"):
             raise ValueError("fusion would also feed the clinical features to the diagnosis head")
     if str(config["device"]).startswith("cuda") and not torch.cuda.is_available():
