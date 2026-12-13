@@ -150,3 +150,24 @@ def compare_runs(results_per_run, **kwargs):
     comparison = pd.DataFrame.from_dict(rows, orient="index").fillna("-")
     comparison.index.name = "run"
     return comparison
+
+
+def save_table(table, path):
+    """
+    Save a table as <path>.csv (comma-separated, for pandas) and as <path>.xlsx. Excel with a regional setting that
+    uses ';' as list separator (e.g. Indonesian) puts a comma-separated CSV in a single column; the .xlsx opens with
+    one value per cell.
+    """
+    import pandas as pd
+
+    table.to_csv(path + ".csv")
+    numeric = table.copy()
+    for col in numeric.columns:
+        try:
+            numeric[col] = pd.to_numeric(numeric[col])
+        except (ValueError, TypeError):
+            pass
+    try:
+        numeric.to_excel(path + ".xlsx")
+    except ImportError:
+        print("openpyxl is not installed; only the .csv was written")
