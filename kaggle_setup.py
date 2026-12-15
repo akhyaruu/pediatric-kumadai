@@ -5,13 +5,13 @@ The preprocessed data (results of prepare_data.py, made locally) are uploaded as
 contains the folders
     preprocessed_400/                         images, cropped and resized
     dicts_diagnosis/imputed/final/            app_data_train, app_data_test (data dictionaries)
-Kaggle mounts the dataset read-only under /kaggle/input; outputs are written to /kaggle/working.
+Kaggle mounts the dataset read-only under /kaggle/input. Outputs are written to /kaggle/working.
 """
 
 import os
 import re
 
-# Deterministic cuBLAS for the LSTM; must be set before CUDA is used.
+# Deterministic cuBLAS for the LSTM. Must be set before CUDA is used.
 os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 import platform
 import sys
@@ -72,7 +72,7 @@ def find_data(input_root=KAGGLE_INPUT):
 
 
 def ensure_resnet_weights(model_directory=os.path.join(PROJECT_DIR, "pretrained_models")):
-    """Make sure the ResNet-18 weights used by the encoder exist; download them if they are missing (needs Internet)."""
+    """Make sure the ResNet-18 weights used by the encoder exist, and download them if missing (needs Internet)."""
     path = os.path.join(model_directory, "resnet", RESNET_FILE)
     if os.path.exists(path):
         print(f"ResNet-18 weights: {path}")
@@ -107,7 +107,7 @@ def print_environment():
 def summarize(results_per_seed, metrics=("t_auroc", "t_aupr"), concept_metric="auroc", per_concept=False):
     """
     Table of the test metrics per seed, plus their mean and standard deviation over seeds. The concept metric
-    (default AUROC) is averaged over all concepts (c0, c1, ...) into c_mean_<metric>; NaN concepts (only one class
+    (default AUROC) is averaged over all concepts (c0, c1, ...) into c_mean_<metric>. NaN concepts (only one class
     in the test set) are left out of that mean. per_concept=True also adds the column of every concept.
     """
     import numpy as np
@@ -155,8 +155,8 @@ def compare_runs(results_per_run, **kwargs):
 def save_table(table, path):
     """
     Save a table as <path>.csv (comma-separated, for pandas) and as <path>.xlsx. Excel with a regional setting that
-    uses ';' as list separator (e.g. Indonesian) puts a comma-separated CSV in a single column; the .xlsx opens with
-    one value per cell.
+    uses a semicolon as list separator (e.g. Indonesian) puts a comma-separated CSV in a single column. The .xlsx
+    opens with one value per cell.
     """
     import pandas as pd
 

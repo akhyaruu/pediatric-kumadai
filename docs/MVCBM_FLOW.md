@@ -81,8 +81,7 @@ The mask of real vs. padded views is built in the training/validation loop:
 
 ## 6. Running
 
-- Configs: `configs/mvcbm_seq_lstm_diag_{2c,5c,9c}.yaml` (differ only in `num_concepts`, `run_name`,
-  `log_directory`).
+- Config: `configs/mvcbm_seq_lstm_diag_9c.yaml` (9 concepts).
 - Kaggle: `pediatric-kumadai.ipynb` → `kaggle_setup.find_data` (searches `/kaggle/input` for the data) →
   `kaggle_setup.kaggle_overrides` → `train_mvcbm.run` → `kaggle_setup.compare_runs`.
 - Local: `python train_mvcbm.py --config configs/mvcbm_seq_lstm_diag_9c.yaml --seed 42`.

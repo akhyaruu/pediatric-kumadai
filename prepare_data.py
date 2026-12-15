@@ -30,8 +30,8 @@ import os
 import numpy as np
 import pandas as pd
 
-# Real-valued features that are standardised (same list as in the notebook; only those that are selected in
-# datasets/generate_app_data.TABULAR_FEATURES are used). Scores (Alvarado, PAS) and binary features are not scaled.
+# Real-valued features that are standardised (same list as in the notebook). Only those that are selected in
+# datasets/generate_app_data.TABULAR_FEATURES are used. Scores (Alvarado, PAS) and binary features are not scaled.
 REAL_VALUED_ALL = [
     "Age",
     "Height",
@@ -43,14 +43,12 @@ REAL_VALUED_ALL = [
     "CRP",
     "Appendix_Diameter",
 ]
-# Concept set: the 9 concepts of the paper (earlier 2 and 5). The paper uses the first 9 of:
+# Concept set: the 9 concepts of the paper, the first 9 of:
 #   ['Appendix_on_US', 'Free_Fluids', 'Appendix_Wall_Layers', 'Target_Sign', 'Surrounding_Tissue_Reaction',
 #    'Pathological_Lymph_Nodes', 'Bowel_Wall_Thickening', 'Coprostasis', 'Meteorism', 'Enteritis',
 #    'Appendix_Diameter', 'Perforation', 'Appendicular_Abscess', 'Conglomerate_of_Bowel_Loops',
 #    'Gynecological_Findings']
-# Concepts must also be in TABULAR_FEATURES. The configs select the first num_concepts concepts of this list, so
-# configs/mvcbm_seq_lstm_diag_2c.yaml (2 concepts), mvcbm_seq_lstm_diag_5c.yaml (5) and mvcbm_seq_lstm_diag_9c.yaml (9)
-# all work with the same dictionaries; keep the order of the concepts unchanged.
+# Concepts must also be in TABULAR_FEATURES. Keep the order of the concepts unchanged (c0, c1, ... in the results).
 CONCEPTS = [
     "Appendix_on_US",
     "Free_Fluids",
@@ -181,8 +179,7 @@ def step_impute(args, d):
     keys_t, names_t, X_t, y_t = _decompose(test, TABULAR_FEATURES)
 
     # KNN imputation fitted on train only (as in the notebook), but separately for clinical and ultrasound
-    # columns: clinical values must not be filled in from neighbours chosen by the concept labels, because
-    # the teacher receives them as input
+    # columns, so that clinical values are never filled in from neighbours chosen by the concept labels
     clinical = [c for c in TABULAR_FEATURES if c not in US_FINDINGS]
     ultrasound = [c for c in TABULAR_FEATURES if c in US_FINDINGS]
     for group in (clinical, ultrasound):

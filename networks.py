@@ -323,7 +323,7 @@ class MVCBM(nn.Module):
 		@param images_seq: an input sequence of views
 		@param mask: a mas indicating which views in the sequence were not padded
 		@param ex_feat: additional tabular features to append to the concept bottleneck layer
-		@param intervention_concept_ids: indices of te concepts to intervene on; if None, no intervention is performed
+		@param intervention_concept_ids: indices of the concepts to intervene on (None: no intervention is performed)
 		@param concepts_true: the ground-truth concept values, need to specify them for the intervention
 		@return: predicted concepts values, predicted probabilities for the target variable, predicted logits for the
 					target variable, attention weights (if the attention mechanism is enabled)
@@ -447,7 +447,7 @@ class SSMVCBM(nn.Module):
 		@param images_seq: an input sequence of views
 		@param mask: a mas indicating which views in the sequence were not padded
 		@param ex_feat: additional tabular features to append to the concept bottleneck layer
-		@param intervention_concept_ids: indices of te concepts to intervene on; if None, no intervention is performed
+		@param intervention_concept_ids: indices of the concepts to intervene on (None: no intervention is performed)
 		@param concepts_true: the ground-truth concept values, need to specify them for the intervention
 		@return: predicted concepts values, representations, concept attention weights, representation attention weights,
 					concept prediction from the adversary, predicted probabilities for the target variable,
@@ -475,7 +475,7 @@ class SSMVCBM(nn.Module):
 
 def _load_resnet_weights(path):
 	"""
-	[kumadai] Load the ImageNet ResNet-18 weights (torchvision file resnet18-5c106cde.pth, legacy .tar format).
+	Load the ImageNet ResNet-18 weights (torchvision file resnet18-5c106cde.pth, legacy .tar format).
 	PyTorch >= 2.6 loads with weights_only=True by default, which cannot read this format, so weights_only=False is
 	passed explicitly. This is only done for this file: it is the official torchvision file (its SHA-256 starts with
 	5c106cde, as its name says). Older PyTorch versions without the argument are also supported.

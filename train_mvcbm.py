@@ -2,12 +2,11 @@
 Training of the multiview concept bottleneck model (MVCBM) on the pediatric appendicitis data.
 
 Copied from train.py of pediatric-mvcbm-ssmvcbm (itself based on https://github.com/i6092467/semi-supervised-multiview-cbm)
-and reduced to the MVCBM on the 'app' dataset. The training code is unchanged; changes are marked [kumadai]:
+and reduced to the MVCBM on the 'app' dataset. The training code is unchanged. Changes are marked [kumadai]:
   - only the 'app' dataset and the MVCBM / CBM models are kept (no MAwA, synthetic data or SSMVCBM),
   - print-outs go to the log file AND to the console/notebook (config['log_to_console'], default True),
   - a function run() that can be called from a notebook, with optional config overrides,
   - train_mvcbm() returns the test metrics of the last epoch,
-  - clinical_branch: True in the config builds the teacher (teacher.py) instead of the MVCBM,
   - only three metrics are computed: AUROC and AUPR of the diagnosis and the mean AUROC of the concepts
     (plus the AUROC of every concept it is averaged from).
 
@@ -23,7 +22,7 @@ import argparse
 import copy
 import os
 
-# [repro] Needed for deterministic cuBLAS (LSTM); must be set before CUDA is initialised.
+# [repro] Needed for deterministic cuBLAS (LSTM). Must be set before CUDA is initialised.
 os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 import random
 import sys
@@ -40,11 +39,9 @@ from torch import nn
 from torch.utils.data import DataLoader, SubsetRandomSampler
 from tqdm import tqdm
 
-from aux_clinical import AuxClinicalMVCBM, clinical_stats
 from datasets.app_dataset import AppendicitisDataset
 from loss import calc_concept_sample_weights, calc_concept_weights, create_loss
 from networks import create_model
-from teacher import TeacherMVCBM
 from utils.logging import save_data_split
 from utils.metrics import PRC, ROC
 from utils.printing import print_epoch_val_scores
@@ -160,8 +157,8 @@ def _dataset_labels(dataset):
 def _labels_and_concepts(dataset, ids, num_concepts, loader=None):
     """
     Target labels and per-concept value lists for the given indices. For the appendicitis dataset the values are read
-    directly from the data dictionary (identical values, but no images are loaded); otherwise falls back to iterating
-    over a data loader as in the original code.
+    directly from the data dictionary (identical values, but no images are loaded). For other datasets it falls back
+    to iterating over a data loader as in the original code.
     """
     if isinstance(getattr(dataset, "labels", None), dict) and hasattr(dataset, "concept_ids"):
         vals = list(dataset.labels.values())
@@ -313,10 +310,7 @@ def _train_one_epoch_mvcbm(mode, epoch, config, model, optimizer, loss_fn, train
             if mode == "j":
                 _backward_step(total_loss, optimizer)
             elif mode == "c":
-                c_objective = summed_concepts_loss
-                if config.get("aux_clinical"):
-                    c_objective = c_objective + config.get("aux_weight", 1.0) * model.aux_loss(additional_features)
-                _backward_step(c_objective, optimizer)
+                _backward_step(summed_concepts_loss, optimizer)
             else:
                 _backward_step(target_loss, optimizer)
 
@@ -411,7 +405,7 @@ def train_mvcbm_kfold(config, gen):
         concepts_class_weights = calc_concept_weights(all_c)
 
         # Initialize the model and training objects
-        model = _create_model(config)
+        model = create_model(config)
         model.to(config["device"])
         loss_fn = create_loss(config)
 
@@ -554,10 +548,8 @@ def train_mvcbm(config, gen):
     concepts_class_weights = calc_concept_weights(all_c)
 
     # Initialize model and training objects
-    model = _create_model(config)
+    model = create_model(config)
     model.to(config["device"])
-    if config.get("aux_clinical"):
-        model.set_aux_stats(*clinical_stats(trainset))
     loss_fn = create_loss(config)
 
     print("STARTING FINAL MODEL TRAINING!")
@@ -666,14 +658,6 @@ def load_config(config_path, seed=None, overrides=None):
     return config
 
 
-def _create_model(config):
-    if config.get("clinical_branch"):
-        return TeacherMVCBM(config)
-    if config.get("aux_clinical"):
-        return AuxClinicalMVCBM(config)
-    return create_model(config)
-
-
 def check_config(config):
     """Fail early, with a clear message, if a file or folder in the config does not exist."""
     missing = [f"{key}: {config[key]}" for key in ["images", "test_images", "dict_file", "dict_file_test"]
@@ -683,18 +667,6 @@ def check_config(config):
         missing.append(f"ResNet-18 weights: {weights}")
     if missing:
         raise FileNotFoundError("Not found:\n  " + "\n  ".join(missing))
-    if config.get("clinical_branch") and config.get("aux_clinical"):
-        raise ValueError("clinical_branch and aux_clinical cannot be combined")
-    if config.get("aux_clinical") and config["validate"]:
-        raise ValueError("aux_clinical is only supported for a final training run (validate: False)")
-    if config.get("clinical_branch") or config.get("aux_clinical"):
-        from datasets.generate_app_data import CLINICAL_FEATURES
-
-        not_clinical = [f for f in config["ex_features"] if f not in CLINICAL_FEATURES]
-        if not config["ex_features"] or not_clinical:
-            raise ValueError(f"ex_features must be clinical/lab columns; not allowed: {not_clinical}")
-        if config.get("fusion"):
-            raise ValueError("fusion would also feed the clinical features to the diagnosis head")
     if str(config["device"]).startswith("cuda") and not torch.cuda.is_available():
         raise RuntimeError("config['device'] is 'cuda' but no GPU is available (Kaggle: Settings > Accelerator > GPU)")
 
@@ -702,7 +674,8 @@ def check_config(config):
 def run(config_path, seed=None, overrides=None):
     """
     Train (and test) an MVCBM as specified by the config. Returns the config that was used and, for a final training
-    run (validate: False), the test metrics of the last epoch; for cross-validation (validate: True), None.
+    run (validate: False), the test metrics of the last epoch. For cross-validation (validate: True) it returns None
+    instead of the metrics.
     """
     config = load_config(config_path, seed=seed, overrides=overrides)
     check_config(config)

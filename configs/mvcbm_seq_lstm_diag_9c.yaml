@@ -1,4 +1,4 @@
-# Paths are relative to the project folder; on Kaggle the notebook overrides the data paths and log_directory.
+# Paths are relative to the project folder. On Kaggle the notebook overrides the data paths and log_directory.
 
 # --------------------------
 #         Experiment

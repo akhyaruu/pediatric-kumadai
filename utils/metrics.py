@@ -1,6 +1,5 @@
 """
-Evaluation metrics. [kumadai] Only AUROC/AUPR of the diagnosis and AUROC of each concept (averaged over the concepts
-in train_mvcbm.py) are computed; the other metrics of the original code were removed.
+Evaluation metrics: AUROC/AUPR of the diagnosis and AUROC of each concept (averaged over the concepts in train_mvcbm.py).
 """
 import inspect
 import os
@@ -17,8 +16,8 @@ matplotlib.use("Agg")
 
 def _curve_style(display_cls, alpha=0.3, lw=1):
     """
-    [kumadai] Line style for RocCurveDisplay / PrecisionRecallDisplay.from_predictions. Newer scikit-learn versions
-    take it as curve_kwargs (passing alpha/lw directly fails, e.g. on Kaggle); older versions take keyword arguments.
+    Line style for RocCurveDisplay / PrecisionRecallDisplay.from_predictions. Newer scikit-learn versions
+    take it as curve_kwargs (passing alpha/lw directly fails, e.g. on Kaggle), older versions take keyword arguments.
     """
     style = {"alpha": alpha, "lw": lw}
     if "curve_kwargs" in inspect.signature(display_cls.from_predictions).parameters:
@@ -237,7 +236,7 @@ def calc_tMetrics(y_true, y_score):
 
 def calc_concept_auroc(y_true, y_score):
     """
-    AUROC of a single binary concept; NaN when the set contains only one class (AUROC is undefined then)
+    AUROC of a single binary concept. NaN when the set contains only one class (AUROC is undefined then).
     """
     y_true = y_true.cpu().numpy()
     y_score = y_score.detach().cpu().numpy()

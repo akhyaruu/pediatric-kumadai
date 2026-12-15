@@ -23,7 +23,7 @@ _FEATURE_DICT_ALL = {"Age": 0, "Male_sex": 1, "Height": 2, "Weight": 3, "BMI": 4
 				"Kokarde": 28, "Perfusion": 29, "Perforation": 30, "Tissue_r": 31, "Pathological_lymph": 32,
 				"Thickening": 33, "Ileus": 34, "Coprostasis": 35, "Meteorism": 36, "Enteritis": 37, "Abscess": 38,
 				"Conglomerate": 39, "Gynecol": 40}
-# Index in the stored feature vector (TABULAR_FEATURES); config["ex_features"] accepts short and column names
+# Index in the stored feature vector (TABULAR_FEATURES). config["ex_features"] accepts short and column names
 FEATURE_DICT = {}
 for _alias, _idx in _FEATURE_DICT_ALL.items():
 	if ALL_TABULAR_FEATURES[_idx] in TABULAR_FEATURES:
@@ -292,7 +292,7 @@ class AppendicitisDataset(torch.utils.data.Dataset):
 		Retrieves data points form the dataset
 
 		@param i: index
-		@return: a dictionary with the data; dict['img_code'] contains image codes, dict['file_names'] contains
+		@return: a dictionary with the data: dict['img_code'] contains image codes, dict['file_names'] contains
 		image file names, dict['images'] contains ultrasound images, dict['label'] contains target labels,
 		dict['features'] contains tabular features, dict['concepts'] contains concept values.
 		"""
